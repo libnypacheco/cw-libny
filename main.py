@@ -26,19 +26,33 @@ class FunctionInputs(AutomateBase):
 
 
 def has_material(element: Base, material_name: str) -> bool:
-    """Check if an element has the given materialName in @Material Quantities."""
-    material_quantities = getattr(element, "@Material Quantities", None)
-    if material_quantities is None:
+    """Check if an element has the given materialName in properties > Material Quantities."""
+    # Material Quantities lives under "properties" (or "@properties") on Revit objects
+    props = getattr(element, "properties", None) or getattr(
+        element, "@properties", None
+    )
+    if props is None:
         return False
 
-    items = (
-        material_quantities
-        if isinstance(material_quantities, list)
-        else [material_quantities]
+    mat_qty = getattr(props, "Material Quantities", None) or getattr(
+        props, "@Material Quantities", None
     )
-    return any(
-        getattr(mq, "materialName", None) == material_name for mq in items
+    if mat_qty is None:
+        return False
+
+    # mat_qty contains named child objects (e.g. "Finishes - Interior - Gypsum Wall Board")
+    # each with a materialName attribute. Iterate all dynamic members.
+    members = (
+        mat_qty.get_member_names()
+        if hasattr(mat_qty, "get_member_names")
+        else []
     )
+    for name in members:
+        child = getattr(mat_qty, name, None)
+        if child is not None and getattr(child, "materialName", None) == material_name:
+            return True
+
+    return False
 
 
 def automate_function(
