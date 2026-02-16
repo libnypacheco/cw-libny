@@ -54,7 +54,7 @@ def automate_function(
 
         automate_context.attach_success_to_objects(
             category="Type Filter",
-            object_ids=[e.id for e in matching_elements],
+            affected_objects=matching_elements,
             message=f"Published to '{function_inputs.target_model_id}'",
         )
         automate_context.mark_run_success(
