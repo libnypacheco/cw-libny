@@ -23,7 +23,7 @@ def test_function_run(
         automate_function,
         FunctionInputs(
             element_type="Interior - Partition",
-            target_model_name="session05/test-output",
+            target_model_id="test-model-id",
         ),
     )
 
