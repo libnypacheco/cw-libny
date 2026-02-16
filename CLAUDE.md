@@ -203,7 +203,7 @@ automate_context.mark_run_exception("Unexpected error: division by zero")
 # Flag objects with errors
 automate_context.attach_error_to_objects(
     category="Stress Check",
-    object_ids=["id1", "id2"],
+    affected_objects=failing_objects,  # Base or List[Base]
     message="Stress exceeds 250 MPa",
     metadata={"max_stress": 300.5}  # optional
 )
@@ -211,23 +211,34 @@ automate_context.attach_error_to_objects(
 # Add warnings
 automate_context.attach_warning_to_objects(
     category="Performance",
-    object_ids=["id3"],
+    affected_objects=warn_objects,
     message="Near stress limit"
 )
 
 # Mark as successful
 automate_context.attach_success_to_objects(
     category="Compliance",
-    object_ids=["id4", "id5"],
+    affected_objects=passing_objects,
     message="Within acceptable range"
 )
 
 # Informational notes
 automate_context.attach_info_to_objects(
     category="Measurement",
-    object_ids=["id6"],
+    affected_objects=measured_objects,
     message="Measured length: 12.5m"
 )
+```
+
+**Method signature** (same for all `attach_*_to_objects`):
+```python
+attach_error_to_objects(
+    category: str,
+    affected_objects: Union[Base, List[Base]],  # NOT string IDs
+    message: Optional[str] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+    visual_overrides: Optional[Dict[str, Any]] = None,
+) -> None
 ```
 
 **Best practices for annotations:**
@@ -235,6 +246,7 @@ automate_context.attach_info_to_objects(
 - DON'T create one annotation per object — group related objects together
 - Categories can represent severity, type, or description
 - `metadata` is a key-value dict for arbitrary extra data
+- `affected_objects` accepts Base objects directly, NOT string IDs
 
 **Experimental gradient visualization:**
 ```python
@@ -242,27 +254,26 @@ automate_context.attach_info_to_objects(
     category="Gradient Visualization",
     metadata={"gradient": True, "gradientValues": gradient_values},
     message="Values applied to objects in list order",
-    object_ids=all_object_ids,
+    affected_objects=all_objects,
 )
 ```
 
 #### Creating new model versions
 
 ```python
-await automate_context.create_new_version_in_project(
-    project_id=automate_context.automation_run_data.project_id,
-    data=modified_model_data,
-    message="Analysis results added"
+automate_context.create_new_version_in_project(
+    root_object=root,          # Base object to publish
+    model_id="target-model-id",  # target model ID (from URL)
+    version_message="Analysis results added",
 )
+# Returns: specklepy.core.api.models.current.Version
 ```
 
 #### Saving file artefacts (reports, exports)
 
 ```python
-await automate_context.store_file_result(
-    file_path="/tmp/report.pdf",
-    file_name="analysis_report.pdf"
-)
+automate_context.store_file_result("/tmp/report.pdf")
+# Returns: str (the file URL)
 ```
 
 #### Context views
@@ -383,7 +394,7 @@ def automate_function(
         # 3a. Attach errors to specific objects
         automate_context.attach_error_to_objects(
             category="Forbidden Type",
-            object_ids=[obj.id for obj in forbidden_objects],
+            affected_objects=forbidden_objects,
             message=f"Found {count} objects of forbidden type: "
                     f"{function_inputs.forbidden_speckle_type}",
         )
