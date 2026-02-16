@@ -39,16 +39,14 @@ def automate_function(
         if getattr(element, "type", None) == function_inputs.element_type
     ]
 
-    count = len(matching_elements)
-
-    if count > 0:
+    if matching_elements:
         root = Base()
         root.elements = matching_elements
 
         automate_context.create_new_version_in_project(
             root_object=root,
             model_id=function_inputs.target_model_id,
-            version_message=f"Filtered {count} elements of type "
+            version_message=f"Filtered {len(matching_elements)} elements of type "
             f"'{function_inputs.element_type}'",
         )
 
@@ -58,7 +56,7 @@ def automate_function(
             message=f"Published to '{function_inputs.target_model_id}'",
         )
         automate_context.mark_run_success(
-            f"Found and published {count} elements of type "
+            f"Found and published {len(matching_elements)} elements of type "
             f"'{function_inputs.element_type}'"
         )
     else:
