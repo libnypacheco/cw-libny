@@ -22,7 +22,7 @@ def test_function_run(
         automation_context,
         automate_function,
         FunctionInputs(
-            material_name="Finishes - Interior - Gypsum Wall Board",
+            element_type="Interior - Partition",
             target_model_name="session05/test-output",
         ),
     )
