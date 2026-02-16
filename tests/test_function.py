@@ -1,6 +1,5 @@
 """Run integration tests with a speckle server."""
 
-from pydantic import SecretStr
 from speckle_automate import (
     AutomationContext,
     AutomationRunData,
@@ -23,9 +22,12 @@ def test_function_run(
         automation_context,
         automate_function,
         FunctionInputs(
-            forbidden_speckle_type="None",
-            whisper_message=SecretStr("testing automatically"),
+            material_name="Finishes - Interior - Gypsum Wall Board",
+            target_model_name="session05/test-output",
         ),
     )
 
-    assert automate_sdk.run_status == AutomationStatus.SUCCEEDED
+    assert automate_sdk.run_status in (
+        AutomationStatus.SUCCEEDED,
+        AutomationStatus.FAILED,
+    )

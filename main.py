@@ -1,34 +1,43 @@
-"""This module contains the function's business logic.
+"""Filter Revit elements by material name and publish to a target model."""
 
-Use the automation_context module to wrap your function in an Automate context helper.
-"""
-
-from pydantic import Field, SecretStr
+from pydantic import Field
 from speckle_automate import (
     AutomateBase,
     AutomationContext,
     execute_automate_function,
 )
+from specklepy.objects import Base
 
 from flatten import flatten_base
 
 
 class FunctionInputs(AutomateBase):
-    """These are function author-defined values.
+    """User-configurable inputs for the material filter function."""
 
-    Automate will make sure to supply them matching the types specified here.
-    Please use the pydantic model schema to define your inputs:
-    https://docs.pydantic.dev/latest/usage/models/
-    """
+    material_name: str = Field(
+        title="Material name",
+        description="Elements with this materialName (in the 'Material Quantities' "
+        "property set) will be filtered and published to the target model.",
+    )
+    target_model_name: str = Field(
+        title="Target model name",
+        description="The Speckle model name/path to publish the filtered elements to.",
+    )
 
-    # An example of how to use secret values.
-    whisper_message: SecretStr = Field(title="This is a secret message")
-    forbidden_speckle_type: str = Field(
-        title="Forbidden speckle type",
-        description=(
-            "If a object has the following speckle_type,"
-            " it will be marked with an error."
-        ),
+
+def has_material(element: Base, material_name: str) -> bool:
+    """Check if an element has the given materialName in @Material Quantities."""
+    material_quantities = getattr(element, "@Material Quantities", None)
+    if material_quantities is None:
+        return False
+
+    items = (
+        material_quantities
+        if isinstance(material_quantities, list)
+        else [material_quantities]
+    )
+    return any(
+        getattr(mq, "materialName", None) == material_name for mq in items
     )
 
 
@@ -36,68 +45,42 @@ def automate_function(
     automate_context: AutomationContext,
     function_inputs: FunctionInputs,
 ) -> None:
-    """This is an example Speckle Automate function.
-
-    Args:
-        automate_context: A context-helper object that carries relevant information
-            about the runtime context of this function.
-            It gives access to the Speckle project data that triggered this run.
-            It also has convenient methods for attaching results to the Speckle model.
-        function_inputs: An instance object matching the defined schema.
-    """
-    # The context provides a convenient way to receive the triggering version.
+    """Filter elements by material name and publish matches to a target model."""
     version_root_object = automate_context.receive_version()
 
-    objects_with_forbidden_speckle_type = [
-        b
-        for b in flatten_base(version_root_object)
-        if b.speckle_type == function_inputs.forbidden_speckle_type
+    matching_elements = [
+        element
+        for element in flatten_base(version_root_object)
+        if has_material(element, function_inputs.material_name)
     ]
-    count = len(objects_with_forbidden_speckle_type)
+
+    count = len(matching_elements)
 
     if count > 0:
-        # This is how a run is marked with a failure cause.
-        automate_context.attach_error_to_objects(
-            category="Forbidden speckle_type"
-            f" ({function_inputs.forbidden_speckle_type})",
-            affected_objects=objects_with_forbidden_speckle_type,
-            message="This project should not contain the type: "
-            f"{function_inputs.forbidden_speckle_type}",
-        )
-        automate_context.mark_run_failed(
-            "Automation failed: "
-            f"Found {count} object that have one of the forbidden speckle types: "
-            f"{function_inputs.forbidden_speckle_type}"
+        root = Base()
+        root.elements = matching_elements
+
+        automate_context.create_new_version_in_project(
+            root_object=root,
+            model_name=function_inputs.target_model_name,
+            version_message=f"Filtered {count} elements with material "
+            f"'{function_inputs.material_name}'",
         )
 
-        # Set the automation context view to the original model/version view
-        # to show the offending objects.
-        automate_context.set_context_view()
-
+        automate_context.attach_success_to_objects(
+            category="Material Filter",
+            object_ids=[e.id for e in matching_elements],
+            message=f"Published to '{function_inputs.target_model_name}'",
+        )
+        automate_context.mark_run_success(
+            f"Found and published {count} elements with material "
+            f"'{function_inputs.material_name}'"
+        )
     else:
-        automate_context.mark_run_success("No forbidden types found.")
-
-    # If the function generates file results, this is how it can be
-    # attached to the Speckle project/model
-    # automate_context.store_file_result("./report.pdf")
+        automate_context.mark_run_failed(
+            f"No elements found with material '{function_inputs.material_name}'"
+        )
 
 
-def automate_function_without_inputs(automate_context: AutomationContext) -> None:
-    """A function example without inputs.
-
-    If your function does not need any input variables,
-     besides what the automation context provides,
-     the inputs argument can be omitted.
-    """
-    pass
-
-
-# make sure to call the function with the executor
 if __name__ == "__main__":
-    # NOTE: always pass in the automate function by its reference; do not invoke it!
-
-    # Pass in the function reference with the inputs schema to the executor.
     execute_automate_function(automate_function, FunctionInputs)
-
-    # If the function has no arguments, the executor can handle it like so
-    # execute_automate_function(automate_function_without_inputs)
