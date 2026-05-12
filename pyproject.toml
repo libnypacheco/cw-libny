@@ -13,7 +13,7 @@ dependencies = ["specklepy==3.2.4"]
 
 [project.optional-dependencies]
 dev = [
-    "mypy==1.19.1",
+    "mypy==2.1.0",
     "pytest==9.0.2",
     "ruff==0.15.1",
 ]
